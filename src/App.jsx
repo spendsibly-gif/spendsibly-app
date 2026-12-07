@@ -21,10 +21,12 @@ const LayoutWrapper = ({ children, currentPageName }) => Layout ?
 const AuthenticatedApp = () => {
   const { user, isAuthenticated, isLoadingAuth, isPasswordRecovery } = useAuth();
 
-  // Never show one person's cached data to the next person who signs in.
+  // Never show one person's cached data to the next person who signs in:
+  // forget everything as soon as nobody is signed in. (Clearing while pages
+  // are loading would cancel their requests and leave them blank.)
   useEffect(() => {
-    queryClientInstance.clear();
-  }, [user?.id]);
+    if (!isLoadingAuth && !user) queryClientInstance.clear();
+  }, [user, isLoadingAuth]);
 
   if (isLoadingAuth) {
     return (
