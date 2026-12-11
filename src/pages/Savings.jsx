@@ -97,7 +97,7 @@ export default function Savings() {
         <div className="mb-8">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <Logo size="md" className="mb-2" />
+              <Logo size="md" className="mb-2 sm:hidden" />
               <div>
                 <h1 className="text-slate-900 text-2xl font-bold tracking-tight">Savings Goals</h1>
                 <p className="text-slate-500 mt-1 text-sm">Track your progress toward financial goals</p>
@@ -195,12 +195,13 @@ export default function Savings() {
             const monthsLeft = goal.monthly_contribution > 0 ? Math.ceil(remaining / goal.monthly_contribution) : null;
 
             return (
-              <Card key={goal.id} className={goal.paused ? "border-red-200 bg-red-50" : "border-slate-200/50 bg-white/80 backdrop-blur-sm"}>
+              <Card key={goal.id} className={goal.paused ? "border-dashed border-slate-300 bg-white/50" : "border-slate-200/50 bg-white/80 backdrop-blur-sm"}>
                   <CardContent className="pt-6">
                     <div className="flex items-start justify-between mb-3">
                       <div>
                         <div className="flex items-center gap-2">
-                          <h3 className={`font-semibold ${goal.paused ? "text-red-900" : "text-slate-900"}`}>{goal.name}</h3>
+                          <h3 className={`font-semibold ${goal.paused ? "text-slate-600" : "text-slate-900"}`}>{goal.name}</h3>
+                          {goal.paused && <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-600 border border-amber-300 rounded-full px-2 py-0.5">Paused</span>}
                         </div>
                         <p className="text-sm text-slate-500">
                           ${(goal.current_amount || 0).toLocaleString()} of ${goal.target_amount.toLocaleString()} saved
