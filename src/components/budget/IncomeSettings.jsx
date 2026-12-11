@@ -98,7 +98,7 @@ function IncomeRow({ income, onDelete }) {
         onClick={handleSave}
         disabled={!amount || !freq || saving}
         size="sm"
-        className="bg-slate-900 hover:bg-slate-800"
+        className="bg-brand hover:bg-brand-dark"
       >
         {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Check className="h-4 w-4 mr-2" />}
         Save

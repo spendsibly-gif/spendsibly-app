@@ -165,7 +165,7 @@ export default function OneOffIncome() {
               Cancel
             </Button>
             <Button
-              className="flex-1 bg-slate-900 hover:bg-slate-800"
+              className="flex-1 bg-brand hover:bg-brand-dark"
               disabled={!canConfirm || saving}
               onClick={handleConfirm}
             >

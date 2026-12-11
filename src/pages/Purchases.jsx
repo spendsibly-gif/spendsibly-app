@@ -135,7 +135,7 @@ export default function Purchases() {
   const budgetDiff = monthlyBudget - selectedMonthTotal;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100">
+    <div className="min-h-screen bg-slate-50">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
@@ -145,7 +145,7 @@ export default function Purchases() {
           </div>
           <Button 
             onClick={() => setShowAddPurchase(true)}
-            className="bg-slate-900 hover:bg-slate-800 shadow-lg shadow-slate-900/10"
+            className="bg-brand hover:bg-brand-dark shadow-lg shadow-slate-900/10"
           >
             <Plus className="h-4 w-4 mr-2" />
             Add Purchase

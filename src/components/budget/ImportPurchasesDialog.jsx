@@ -358,7 +358,7 @@ export default function ImportPurchasesDialog({ open, onOpenChange }) {
               </Button>
               <Button
                 onClick={handleImport}
-                className="bg-slate-900 hover:bg-slate-800"
+                className="bg-brand hover:bg-brand-dark"
                 disabled={step === "saving" || selectedRows.length === 0 || missingCategory > 0}
               >
                 {step === "saving" ? (

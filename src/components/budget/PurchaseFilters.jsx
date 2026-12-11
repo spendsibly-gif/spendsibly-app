@@ -41,7 +41,7 @@ export default function PurchaseFilters({ filters, onChange }) {
         >
           <SlidersHorizontal className="h-4 w-4 mr-1" />
           Filters
-          {hasActiveFilters && <span className="ml-1 bg-slate-900 text-white rounded-full w-4 h-4 text-xs flex items-center justify-center">•</span>}
+          {hasActiveFilters && <span className="ml-1 bg-brand text-white rounded-full w-4 h-4 text-xs flex items-center justify-center">•</span>}
         </Button>
         {hasActiveFilters && (
           <Button variant="ghost" size="sm" onClick={clear} className="text-slate-400 hover:text-slate-700 px-2">

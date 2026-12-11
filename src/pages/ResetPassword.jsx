@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import Logo from "@/components/Logo";
 
 // Shown after someone opens a "reset your password" email link.
 export default function ResetPassword() {
@@ -29,9 +30,9 @@ export default function ResetPassword() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-slate-100 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
       <div className="w-full max-w-sm">
-        <img src="/logo.png" alt="Spendsibly" className="h-20 w-auto mx-auto mb-8" />
+        <div className="flex justify-center mb-8"><Logo size="lg" /></div>
         <form onSubmit={submit} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-4">
           <h1 className="text-xl font-semibold text-slate-900">Choose a new password</h1>
           <div className="space-y-2">
@@ -45,7 +46,7 @@ export default function ResetPassword() {
               value={confirm} onChange={(e) => setConfirm(e.target.value)} className="h-11" />
           </div>
           {error && <p className="text-sm text-red-600">{error}</p>}
-          <Button type="submit" className="w-full h-11 bg-slate-900 hover:bg-slate-800" disabled={busy}>
+          <Button type="submit" className="w-full h-11 bg-brand hover:bg-brand-dark" disabled={busy}>
             {busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Save password
           </Button>
         </form>

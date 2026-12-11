@@ -1,4 +1,23 @@
 /** @type {import('tailwindcss').Config} */
+const defaults = require("tailwindcss/colors");
+
+// Spendsibly "Midnight" theme: the app's neutral (slate) and white classes are
+// remapped to a dark, green-tinted palette, and every colour scale is flipped
+// (50 <-> 950) so light tints become dark tints and dark text becomes light.
+const invert = (scale) => {
+  const keys = ["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"];
+  return Object.fromEntries(keys.map((k, i) => [k, scale[keys[keys.length - 1 - i]]]));
+};
+const flipped = Object.fromEntries(
+  ["red", "orange", "amber", "yellow", "lime", "green", "emerald", "teal", "cyan", "sky",
+   "blue", "indigo", "violet", "purple", "fuchsia", "pink", "rose", "gray", "zinc", "neutral", "stone"]
+    .map((name) => [name, invert(defaults[name])])
+);
+const slate = {
+  50: "#0F1512", 100: "#1C2620", 200: "#26332B", 300: "#3A4A40", 400: "#8A9C90",
+  500: "#A3B5A8", 600: "#B8C7BC", 700: "#C9D6CD", 800: "#DCE6DF", 900: "#E8F0EA", 950: "#F4F8F5",
+};
+
 module.exports = {
     darkMode: ["class"],
     content: ["./index.html", "./src/**/*.{ts,tsx,js,jsx}"],
@@ -9,7 +28,17 @@ module.exports = {
   			md: 'calc(var(--radius) - 2px)',
   			sm: 'calc(var(--radius) - 4px)'
   		},
+  		fontFamily: {
+  			sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif']
+  		},
   		colors: {
+  			...flipped,
+  			slate,
+  			white: '#18211C',
+  			brand: {
+  				DEFAULT: '#7BD88F',
+  				dark: '#5FC476'
+  			},
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {

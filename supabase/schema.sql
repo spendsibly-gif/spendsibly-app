@@ -170,3 +170,18 @@ create trigger claim_migrated_data_on_confirm
   for each row
   when (old.email_confirmed_at is null and new.email_confirmed_at is not null)
   execute function public.claim_migrated_data();
+
+-- ---------------------------------------------------------------
+-- Access for signed-in users (some Supabase projects don't grant
+-- this automatically). The privacy rules above still apply.
+-- ---------------------------------------------------------------
+
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on
+  public.purchases,
+  public.spending_categories,
+  public.income_settings,
+  public.fixed_expenses,
+  public.savings_goals,
+  public.monthly_carryovers
+to authenticated;

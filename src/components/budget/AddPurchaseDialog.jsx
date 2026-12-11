@@ -135,7 +135,7 @@ export default function AddPurchaseDialog({ open, onOpenChange, onSave, editPurc
           
           <Button 
             onClick={handleSave} 
-            className="w-full h-11 bg-slate-900 hover:bg-slate-800"
+            className="w-full h-11 bg-brand hover:bg-brand-dark"
             disabled={!amount || !category || saving}
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
