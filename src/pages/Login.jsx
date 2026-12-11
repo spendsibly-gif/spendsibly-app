@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, MailCheck } from "lucide-react";
+import Logo from "@/components/Logo";
 
 const GoogleIcon = () => (
   <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
@@ -74,10 +75,10 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-slate-100 px-4 py-10">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <img src="/logo.png" alt="Spendsibly" className="h-20 w-auto mx-auto" />
+          <div className="flex justify-center"><Logo size="lg" /></div>
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
@@ -138,7 +139,7 @@ export default function Login() {
 
                 {error && <p className="text-sm text-red-600">{error}</p>}
 
-                <Button type="submit" className="w-full h-11 bg-slate-900 hover:bg-slate-800" disabled={busy}>
+                <Button type="submit" className="w-full h-11 bg-brand hover:bg-brand-dark" disabled={busy}>
                   {busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
                   {mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
                 </Button>

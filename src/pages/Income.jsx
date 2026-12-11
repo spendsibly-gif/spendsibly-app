@@ -48,7 +48,7 @@ export default function Income() {
     ? (parseFloat(paycheckAmount) * parseInt(paychecksPerYear)) / 12 : 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100">
+    <div className="min-h-screen bg-slate-50">
       <div className="max-w-xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Monthly Income</h1>
@@ -83,7 +83,7 @@ export default function Income() {
                 <p className="text-sm text-emerald-700">Monthly Income: <span className="font-bold">${monthlyIncome.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></p>
               </div>
             )}
-            <Button onClick={handleSave} disabled={!paycheckAmount || !paychecksPerYear || saving} className="bg-slate-900 hover:bg-slate-800">
+            <Button onClick={handleSave} disabled={!paycheckAmount || !paychecksPerYear || saving} className="bg-brand hover:bg-brand-dark">
               {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Check className="h-4 w-4 mr-2" />}Save
             </Button>
           </CardContent>

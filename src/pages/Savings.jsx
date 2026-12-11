@@ -11,6 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { Plus, Trash2, PiggyBank, Loader2, Target, Pause, Play, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import EditGoalDialog from "@/components/savings/EditGoalDialog";
+import Logo from "@/components/Logo";
 
 export default function Savings() {
   const queryClient = useQueryClient();
@@ -91,12 +92,12 @@ export default function Savings() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100">
+    <div className="min-h-screen bg-slate-50">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <img src="/logo.png" alt="Spendsibly" className="h-20 w-auto" />
+              <Logo size="md" className="mb-2 sm:hidden" />
               <div>
                 <h1 className="text-slate-900 text-2xl font-bold tracking-tight">Savings Goals</h1>
                 <p className="text-slate-500 mt-1 text-sm">Track your progress toward financial goals</p>
@@ -104,7 +105,7 @@ export default function Savings() {
             </div>
             <Button
               onClick={() => setShowForm(!showForm)}
-              className="hidden sm:flex bg-slate-900 hover:bg-slate-800">
+              className="hidden sm:flex bg-brand hover:bg-brand-dark">
               
               <Plus className="h-4 w-4 mr-2" />
               New Goal
@@ -112,7 +113,7 @@ export default function Savings() {
           </div>
           <Button
             onClick={() => setShowForm(!showForm)}
-            className="sm:hidden mt-4 w-full bg-slate-900 hover:bg-slate-800">
+            className="sm:hidden mt-4 w-full bg-brand hover:bg-brand-dark">
             
             <Plus className="h-4 w-4 mr-2" />
             New Goal
@@ -164,7 +165,7 @@ export default function Savings() {
                 </div>
               </div>
               <div className="flex gap-2">
-                <Button onClick={handleAdd} disabled={!name || !targetAmount || adding} className="bg-slate-900 hover:bg-slate-800">
+                <Button onClick={handleAdd} disabled={!name || !targetAmount || adding} className="bg-brand hover:bg-brand-dark">
                   {adding ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
                   Add Goal
                 </Button>
@@ -194,12 +195,13 @@ export default function Savings() {
             const monthsLeft = goal.monthly_contribution > 0 ? Math.ceil(remaining / goal.monthly_contribution) : null;
 
             return (
-              <Card key={goal.id} className={goal.paused ? "border-red-200 bg-red-50" : "border-slate-200/50 bg-white/80 backdrop-blur-sm"}>
+              <Card key={goal.id} className={goal.paused ? "border-dashed border-slate-300 bg-white/50" : "border-slate-200/50 bg-white/80 backdrop-blur-sm"}>
                   <CardContent className="pt-6">
                     <div className="flex items-start justify-between mb-3">
                       <div>
                         <div className="flex items-center gap-2">
-                          <h3 className={`font-semibold ${goal.paused ? "text-red-900" : "text-slate-900"}`}>{goal.name}</h3>
+                          <h3 className={`font-semibold ${goal.paused ? "text-slate-600" : "text-slate-900"}`}>{goal.name}</h3>
+                          {goal.paused && <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-600 border border-amber-300 rounded-full px-2 py-0.5">Paused</span>}
                         </div>
                         <p className="text-sm text-slate-500">
                           ${(goal.current_amount || 0).toLocaleString()} of ${goal.target_amount.toLocaleString()} saved

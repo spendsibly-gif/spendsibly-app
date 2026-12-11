@@ -37,7 +37,7 @@ export default function FixedExpenses() {
   const total = fixedExpenses?.reduce((sum, e) => sum + (e.amount || 0), 0) || 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100">
+    <div className="min-h-screen bg-slate-50">
       <div className="max-w-xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Fixed Expenses</h1>

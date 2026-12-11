@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { LogOut, Mail, Trash2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import Logo from "@/components/Logo";
 
 export default function Settings() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -41,11 +42,11 @@ export default function Settings() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100">
+    <div className="min-h-screen bg-slate-50">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8">
           <div className="flex items-center gap-3">
-            <img src="/logo.png" alt="Spendsibly" className="h-20 w-auto" />
+            <Logo size="md" className="mb-2 sm:hidden" />
             <div>
               <h1 className="text-slate-900 text-2xl font-bold tracking-tight">Settings</h1>
               <p className="text-slate-500 mt-1 text-sm font-normal">Manage your account</p>

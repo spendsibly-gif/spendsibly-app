@@ -67,7 +67,7 @@ export default function EditGoalDialog({ goal, open, onOpenChange, onSave }) {
             </div>
           </div>
           <div className="flex gap-2 pt-2">
-            <Button onClick={handleSave} disabled={!name || !targetAmount || saving} className="flex-1 bg-slate-900 hover:bg-slate-800">
+            <Button onClick={handleSave} disabled={!name || !targetAmount || saving} className="flex-1 bg-brand hover:bg-brand-dark">
               {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               Save Changes
             </Button>

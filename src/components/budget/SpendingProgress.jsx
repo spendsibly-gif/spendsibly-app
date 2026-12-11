@@ -1,56 +1,78 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/api/client";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { categoryHex, money } from "@/lib/categoryColors";
 import { cn } from "@/lib/utils";
 
-export default function SpendingProgress({ spent, budget }) {
-  const percentage = budget > 0 ? Math.min((spent / budget) * 100, 100) : 0;
+const R = 52;
+const CIRC = 2 * Math.PI * R;
+
+// Ring chart: each category's share of the month's budget, plus what's left to spend.
+export default function SpendingProgress({ spent, budget, purchases = [], daysLeft = null }) {
+  const { data: currentUser } = useCurrentUser();
+  const { data: categories } = useQuery({
+    queryKey: ["spendingCategories"],
+    queryFn: () => api.entities.SpendingCategory.filter({ created_by: currentUser.email }, "name", 50),
+    enabled: !!currentUser,
+  });
+
+  const colorOf = Object.fromEntries((categories || []).map((c, i) => [c.name, categoryHex(c.color, i)]));
+  const totals = purchases.reduce((acc, p) => {
+    const key = p.category || "Other";
+    acc[key] = (acc[key] || 0) + (p.amount || 0);
+    return acc;
+  }, {});
+  const slices = Object.entries(totals).sort(([, a], [, b]) => b - a);
+
+  const hasBudget = budget > 0;
+  const scale = hasBudget ? Math.max(budget, spent) : Math.max(spent, 1);
+  const pct = hasBudget ? Math.round((spent / budget) * 100) : null;
   const remaining = budget - spent;
-  const isOverBudget = spent > budget;
-  
+  const over = hasBudget && spent > budget;
+
+  let used = 0;
+  const arcs = slices.map(([name, amount], i) => {
+    const len = (amount / scale) * CIRC;
+    const arc = { name, color: colorOf[name] || categoryHex("", i), dash: `${Math.max(len - 2, 0.01)} ${CIRC}`, offset: -used };
+    used += len;
+    return arc;
+  });
+
+  const perDay = daysLeft && remaining > 0 ? remaining / daysLeft : null;
+
   return (
-    <Card className="border-slate-200/50 bg-white/80 backdrop-blur-sm">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-lg font-semibold text-slate-800">This Month's Spending</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="space-y-2">
-          <div className="flex justify-between text-sm">
-            <span className="text-slate-600">
-              ${spent.toLocaleString('en-US', { minimumFractionDigits: 2 })} spent
-            </span>
-            <span className="text-slate-500">
-              of ${budget.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-            </span>
-          </div>
-          <div className="relative">
-            <Progress 
-              value={percentage} 
-              className={cn(
-                "h-3 rounded-full",
-                isOverBudget ? "[&>div]:bg-rose-500" : percentage > 80 ? "[&>div]:bg-amber-500" : "[&>div]:bg-emerald-500"
-              )}
-            />
-          </div>
+    <section aria-label="This month's spending" className="rounded-3xl border border-slate-200 bg-white p-5 flex items-center gap-5">
+      <div className="relative w-[132px] h-[132px] shrink-0">
+        <svg width="132" height="132" viewBox="0 0 132 132" className="-rotate-90" role="img"
+          aria-label={hasBudget ? `${pct}% of budget spent` : "Spending by category"}>
+          <circle cx="66" cy="66" r={R} fill="none" stroke="#26332B" strokeWidth="14" />
+          {arcs.map((a) => (
+            <circle key={a.name} cx="66" cy="66" r={R} fill="none" stroke={a.color} strokeWidth="14"
+              strokeDasharray={a.dash} strokeDashoffset={a.offset} />
+          ))}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          {hasBudget ? (
+            <>
+              <span className={cn("text-[22px] font-extrabold", over ? "text-rose-400" : "text-slate-900")}>{pct}%</span>
+              <span className="text-[11px] text-slate-500">of budget</span>
+            </>
+          ) : (
+            <span className="text-[11px] text-slate-500 text-center px-4">Set your income to see your budget</span>
+          )}
         </div>
-        
-        <div className={cn(
-          "p-4 rounded-xl text-center",
-          isOverBudget ? "bg-rose-50" : "bg-emerald-50"
-        )}>
-          <p className={cn(
-            "text-2xl font-bold",
-            isOverBudget ? "text-rose-700" : "text-emerald-700"
-          )}>
-            {isOverBudget ? "-" : ""}${Math.abs(remaining).toLocaleString('en-US', { minimumFractionDigits: 2 })}
-          </p>
-          <p className={cn(
-            "text-sm",
-            isOverBudget ? "text-rose-600" : "text-emerald-600"
-          )}>
-            {isOverBudget ? "Over budget" : "Remaining this month"}
-          </p>
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+
+      <div className="flex flex-col gap-1 min-w-0">
+        <span className="text-xs font-semibold text-slate-500">{over ? "Over budget by" : hasBudget ? "Left to spend" : "Spent"}</span>
+        <span className={cn("text-[28px] leading-tight font-extrabold tracking-tight", over ? "text-rose-400" : "text-brand")}>
+          {hasBudget ? money(remaining) : money(spent)}
+        </span>
+        <span className="text-xs text-slate-500 leading-relaxed">
+          {hasBudget && <>{money(spent)} of {money(budget, { minimumFractionDigits: 0 })} spent<br /></>}
+          {perDay ? <>{daysLeft} day{daysLeft === 1 ? "" : "s"} left · ~{money(perDay, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}/day</> : null}
+        </span>
+      </div>
+    </section>
   );
 }
