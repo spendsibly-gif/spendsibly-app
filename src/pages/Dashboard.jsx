@@ -11,6 +11,7 @@ import AddPurchaseDialog from "@/components/budget/AddPurchaseDialog";
 import CategorySpending from "@/components/budget/CategorySpending";
 import PurchaseFilters from "@/components/budget/PurchaseFilters";
 import ImportPurchasesDialog from "@/components/budget/ImportPurchasesDialog";
+import BankInbox from "@/components/budget/BankInbox";
 import Logo from "@/components/Logo";
 
 export default function Dashboard() {
@@ -117,6 +118,8 @@ export default function Dashboard() {
             </button>
           </div>
         </div>
+
+        <div className="mb-4 empty:hidden"><BankInbox /></div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
           <SpendingProgress spent={monthlySpending} budget={monthlyBudget} purchases={activeMonthPurchases} daysLeft={daysLeft} />

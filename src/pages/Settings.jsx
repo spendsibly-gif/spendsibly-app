@@ -6,8 +6,12 @@ import { LogOut, Mail, Trash2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import Logo from "@/components/Logo";
+import BankConnection from "@/components/budget/BankConnection";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { canUseBankSync } from "@/lib/bankAccess";
 
 export default function Settings() {
+  const { data: currentUser } = useCurrentUser();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -53,6 +57,10 @@ export default function Settings() {
             </div>
           </div>
         </div>
+
+        {canUseBankSync(currentUser?.email) && (
+          <div className="mb-6"><BankConnection /></div>
+        )}
 
         {/* Contact */}
         <Card className="border-slate-200/50 bg-white/80 backdrop-blur-sm mb-6">
