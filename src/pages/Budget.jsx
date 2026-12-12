@@ -61,6 +61,12 @@ export default function Budget() {
     setEditAmount(exp.amount?.toString() || "");
   };
 
+  const forgetBankName = async (exp, name) => {
+    await api.entities.FixedExpense.update(exp.id, { bank_names: (exp.bank_names || []).filter((n) => n !== name) });
+    queryClient.invalidateQueries({ queryKey: ['fixedExpenses'] });
+    toast.success(`${exp.name} will no longer match "${name}"`);
+  };
+
   const saveEdit = async () => {
     if (!editName || !editAmount) return;
     await api.entities.FixedExpense.update(editingId, { name: editName, amount: parseFloat(editAmount) });
@@ -199,9 +205,24 @@ export default function Budget() {
                           </Button>
                         </div>
                       ) : (
-                        <div key={exp.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
-                          <span className="font-medium text-slate-800">{exp.name}</span>
-                          <div className="flex items-center gap-2">
+                        <div key={exp.id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                          <div className="min-w-0">
+                            <span className="font-medium text-slate-800">{exp.name}</span>
+                            {(exp.bank_names || []).length > 0 && (
+                              <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-slate-500">
+                                <span>Matches bank charges from:</span>
+                                {exp.bank_names.map((n) => (
+                                  <span key={n} className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-2 py-0.5 capitalize">
+                                    {n}
+                                    <button type="button" onClick={() => forgetBankName(exp, n)} aria-label={`Stop matching ${n}`} className="hover:text-rose-600">
+                                      <X className="h-3 w-3" />
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
                             <span className="font-semibold text-slate-700">${exp.amount?.toFixed(2)}/mo</span>
                             <Button variant="ghost" size="icon" onClick={() => startEdit(exp)} className="text-slate-400 hover:text-blue-600 hover:bg-blue-50">
                               <Pencil className="h-4 w-4" />
