@@ -52,3 +52,7 @@ grant select on public.spending_categories, public.fixed_expenses, public.purcha
 
 -- Refunds and returns (money coming back) waiting for review.
 alter table public.pending_transactions add column if not exists is_refund boolean not null default false;
+
+-- Bank names learned for each fixed expense (from "Fixed expense" in the review inbox),
+-- so future charges from that merchant are set aside automatically.
+alter table public.fixed_expenses add column if not exists bank_names text[] not null default '{}';

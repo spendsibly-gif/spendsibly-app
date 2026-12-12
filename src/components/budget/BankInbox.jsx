@@ -5,7 +5,7 @@ import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Inbox, Loader2, ChevronRight } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -40,6 +40,11 @@ export default function BankInbox() {
     enabled: allowed,
   });
   const categoryNames = (categories || []).map((c) => c.name);
+  const { data: fixedExpenses = [] } = useQuery({
+    queryKey: ["fixedExpenses"],
+    queryFn: () => api.entities.FixedExpense.filter({}),
+    enabled: allowed,
+  });
 
   const pending = items.filter((t) => t.status === "pending");
   const skipped = items.filter((t) => t.status === "skipped");
@@ -58,7 +63,33 @@ export default function BankInbox() {
 
   // Picking a category also fills it in for other items from the same merchant
   // (e.g. every Dollar Tree charge), unless you've already picked one for them yourself.
+  // "Fixed expense" in the dropdown: set this charge aside (it's already in the budget)
+  // and remember the bank name, so future charges from it are set aside automatically.
+  const markFixed = async (row, name) => {
+    const exp = fixedExpenses.find((e) => e.name === name);
+    const key = merchantKey(row.description);
+    const same = key ? rows.filter((o) => o.id !== row.id && o.status === "pending" && merchantKey(o.description) === key) : [];
+    const ids = [row.id, ...same.map((o) => o.id)];
+    setBusy(true);
+    try {
+      const { error } = await supabase.from("pending_transactions")
+        .update({ status: "skipped", fixed_match: name }).in("id", ids);
+      if (error) throw error;
+      if (exp && key && !(exp.bank_names || []).includes(key)) {
+        await api.entities.FixedExpense.update(exp.id, { bank_names: [...(exp.bank_names || []), key] });
+      }
+      setOverrides((p) => { const n = { ...p }; ids.forEach((id) => delete n[id]); return n; });
+      queryClient.invalidateQueries({ queryKey: ["pendingTransactions"] });
+      queryClient.invalidateQueries({ queryKey: ["fixedExpenses"] });
+      toast.success(`Set aside as ${name}${same.length ? ` (plus ${same.length} more from ${row.description})` : ""}. Future charges like this will be set aside automatically.`);
+    } catch {
+      toast.error("Couldn't mark that as a fixed expense. Try again.");
+    }
+    setBusy(false);
+  };
+
   const pickCategory = (row, category) => {
+    if (category.startsWith("fixed:")) return markFixed(row, category.slice(6));
     const key = merchantKey(row.description);
     const others = key ? rows.filter((o) => o.id !== row.id && o.status === "pending"
       && merchantKey(o.description) === key && !overrides[o.id]?.manual && o.category !== category) : [];
@@ -172,9 +203,24 @@ export default function BankInbox() {
                   <span className={cn("text-sm font-bold tabular-nums sm:hidden", r.is_refund ? "text-brand" : "text-slate-900")}>{r.is_refund ? "+" : ""}{money(Number(r.amount))}</span>
                 </div>
                 <div className="flex items-center gap-3 pl-7 sm:pl-0">
-                  <Select value={r.category || ""} onValueChange={(v) => pickCategory(r, v)}>
+                  <Select value={overrides[r.id]?.category || (r.status === "skipped" && r.fixed_match ? `fixed:${r.fixed_match}` : r.category || "")}
+                    onValueChange={(v) => pickCategory(r, v)} disabled={busy}>
                     <SelectTrigger className="h-9 w-full sm:w-44"><SelectValue placeholder="Category" /></SelectTrigger>
-                    <SelectContent>{categoryNames.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectLabel>Category</SelectLabel>
+                        {categoryNames.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                      </SelectGroup>
+                      {fixedExpenses.length > 0 && (
+                        <>
+                          <SelectSeparator />
+                          <SelectGroup>
+                            <SelectLabel>Fixed expense (not a purchase)</SelectLabel>
+                            {fixedExpenses.map((e) => <SelectItem key={e.id} value={`fixed:${e.name}`}>{e.name}</SelectItem>)}
+                          </SelectGroup>
+                        </>
+                      )}
+                    </SelectContent>
                   </Select>
                   <span className={cn("hidden sm:block w-24 text-right text-sm font-bold tabular-nums", r.is_refund ? "text-brand" : "text-slate-900")}>{r.is_refund ? "+" : ""}{money(Number(r.amount))}</span>
                 </div>
