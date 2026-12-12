@@ -60,7 +60,9 @@ export default function RecentPurchases({ purchases, onEdit, onDelete }) {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <div className="text-right">
-                  <p className="font-semibold text-slate-800">-${purchase.amount.toFixed(2)}</p>
+                  {purchase.amount < 0
+                    ? <p className="font-semibold text-brand">+${Math.abs(purchase.amount).toFixed(2)} <span className="text-xs font-medium">refund</span></p>
+                    : <p className="font-semibold text-slate-800">-${purchase.amount.toFixed(2)}</p>}
                   <Badge variant="outline" className={`text-xs ${color}`}>
                     {purchase.category}
                   </Badge>
