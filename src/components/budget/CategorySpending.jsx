@@ -21,7 +21,8 @@ export default function CategorySpending({ purchases }) {
     acc[p.category] = (acc[p.category] || 0) + (p.amount || 0);
     return acc;
   }, {});
-  const sorted = Object.entries(totals).sort(([, a], [, b]) => b - a);
+  // Refunds are negative purchases; hide categories that net to zero or less.
+  const sorted = Object.entries(totals).filter(([, a]) => a > 0.005).sort(([, a], [, b]) => b - a);
   const grandTotal = sorted.reduce((sum, [, amt]) => sum + amt, 0);
 
   return (
