@@ -55,7 +55,7 @@ export default function RecentPurchases({ purchases, onEdit, onDelete }) {
                 </div>
                 <div className="min-w-0">
                   <p className="font-medium text-slate-800 truncate">{purchase.description}</p>
-                  <p className="text-xs text-slate-500">{format(new Date(purchase.date), 'MMM d, yyyy')}</p>
+                  <p className="text-xs text-slate-500">{format(new Date(String(purchase.date).slice(0, 10) + 'T12:00:00'), 'MMM d, yyyy')}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
