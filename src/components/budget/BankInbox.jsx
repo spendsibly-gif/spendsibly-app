@@ -51,7 +51,8 @@ export default function BankInbox() {
   }), [visible, overrides, categoryNames]);
 
   const selected = rows.filter((r) => r.selected);
-  const missing = selected.filter((r) => !r.category).length;
+  const ready = selected.filter((r) => r.category); // selected and categorised: can be added now
+  const waiting = selected.length - ready.length;   // still need a category: they stay for later
   const setRow = (id, patch) => setOverrides((p) => ({ ...p, [id]: { ...p[id], ...patch } }));
 
   if (!allowed || pending.length === 0) return null;
@@ -62,20 +63,51 @@ export default function BankInbox() {
     queryClient.invalidateQueries({ queryKey: ["purchases"] });
   };
 
+  // Saves the categories picked so far, so the review can be finished later.
+  const saveChoices = async (skipIds = new Set()) => {
+    const changes = rows.filter((r) => !skipIds.has(r.id) && r.category && r.category !== (r.suggested_category || ""));
+    await Promise.all(changes.map((r) =>
+      supabase.from("pending_transactions").update({ suggested_category: r.category }).eq("id", r.id)));
+    return changes.length;
+  };
+
+  const saveForLater = async () => {
+    setBusy(true);
+    try {
+      await saveChoices();
+      toast.success("Saved. Pick up where you left off any time.");
+      done();
+      setOpen(false);
+    } catch {
+      toast.error("Couldn't save. Try again.");
+    }
+    setBusy(false);
+  };
+
+  const close = async () => {
+    try { if (Object.keys(overrides).length) { await saveChoices(); done(); } } catch { /* nothing lost but the picks */ }
+    setOpen(false);
+  };
+
   const approve = async () => {
     setBusy(true);
     let ok = 0;
-    for (const r of selected) {
+    const added = new Set();
+    for (const r of ready) {
       try {
-        const p = await api.entities.Purchase.create({ description: r.description, amount: Number(r.amount), category: r.category, date: r.date });
+        // Refunds are saved as negative purchases, so they lower that category's spending.
+        const amount = r.is_refund ? -Number(r.amount) : Number(r.amount);
+        const p = await api.entities.Purchase.create({ description: r.description, amount, category: r.category, date: r.date });
         await supabase.from("pending_transactions").update({ status: "approved", purchase_id: p.id }).eq("id", r.id);
         ok++;
+        added.add(r.id);
       } catch { /* keep going; it stays in the list */ }
     }
+    try { await saveChoices(added); } catch { /* picks for the rest just aren't kept */ }
     setBusy(false);
-    toast.success(`Added ${ok} purchase${ok === 1 ? "" : "s"}`);
+    toast.success(`Added ${ok}${waiting ? `. ${waiting} saved for later` : ""}`);
     done();
-    if (ok === selected.length && pending.length - ok <= 0) setOpen(false);
+    if (pending.length - ok <= 0) setOpen(false);
   };
 
   const dismiss = async () => {
@@ -100,11 +132,11 @@ export default function BankInbox() {
         <ChevronRight className="h-5 w-5 text-slate-500" aria-hidden="true" />
       </button>
 
-      <Dialog open={open} onOpenChange={(v) => { if (!busy) setOpen(v); }}>
+      <Dialog open={open} onOpenChange={(v) => { if (busy) return; if (v) setOpen(true); else close(); }}>
         <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden">
           <DialogHeader className="p-6 pb-3">
             <DialogTitle className="text-xl font-bold">To review</DialogTitle>
-            <DialogDescription>New spending from your bank. Fixed expenses and transfers are set aside for you.</DialogDescription>
+            <DialogDescription>New spending and refunds from your bank. Fixed expenses and transfers are set aside for you. You don't have to finish in one go.</DialogDescription>
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto px-6">
@@ -117,18 +149,19 @@ export default function BankInbox() {
                     <div className="text-xs text-slate-500 flex flex-wrap gap-x-2">
                       <span>{format(new Date(r.date + "T12:00:00"), "MMM d")}</span>
                       {r.account_name && <span>{r.account_name}</span>}
+                      {r.is_refund && <span className="font-semibold text-brand">Refund</span>}
                       {r.fixed_match && <span className="text-amber-600">Fixed expense: {r.fixed_match}</span>}
                       {!r.fixed_match && r.likely_transfer && <span className="text-amber-600">Payment or transfer</span>}
                     </div>
                   </div>
-                  <span className="text-sm font-bold text-slate-900 tabular-nums sm:hidden">{money(Number(r.amount))}</span>
+                  <span className={cn("text-sm font-bold tabular-nums sm:hidden", r.is_refund ? "text-brand" : "text-slate-900")}>{r.is_refund ? "+" : ""}{money(Number(r.amount))}</span>
                 </div>
                 <div className="flex items-center gap-3 pl-7 sm:pl-0">
                   <Select value={r.category || ""} onValueChange={(v) => setRow(r.id, { category: v, selected: true })}>
-                    <SelectTrigger className={cn("h-9 w-full sm:w-44", r.selected && !r.category && "border-amber-500")}><SelectValue placeholder="Category" /></SelectTrigger>
+                    <SelectTrigger className="h-9 w-full sm:w-44"><SelectValue placeholder="Category" /></SelectTrigger>
                     <SelectContent>{categoryNames.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                   </Select>
-                  <span className="hidden sm:block w-24 text-right text-sm font-bold text-slate-900 tabular-nums">{money(Number(r.amount))}</span>
+                  <span className={cn("hidden sm:block w-24 text-right text-sm font-bold tabular-nums", r.is_refund ? "text-brand" : "text-slate-900")}>{r.is_refund ? "+" : ""}{money(Number(r.amount))}</span>
                 </div>
               </div>
             ))}
@@ -139,12 +172,20 @@ export default function BankInbox() {
             )}
           </div>
 
-          <div className="p-4 sm:px-6 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <Button variant="ghost" onClick={dismiss} disabled={busy || selected.length === 0}>Dismiss selected</Button>
-            <Button onClick={approve} disabled={busy || selected.length === 0 || missing > 0} className="bg-brand hover:bg-brand-dark">
-              {busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              {missing > 0 ? `Choose ${missing} more categor${missing === 1 ? "y" : "ies"}` : `Add ${selected.length} to purchases`}
-            </Button>
+          <div className="p-4 sm:px-6 border-t border-slate-200 space-y-2">
+            {waiting > 0 && ready.length > 0 && (
+              <p className="text-xs text-slate-500">{waiting} without a category will stay here for later.</p>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button variant="ghost" onClick={dismiss} disabled={busy || selected.length === 0}>Dismiss selected</Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={saveForLater} disabled={busy}>Save &amp; finish later</Button>
+                <Button onClick={approve} disabled={busy || ready.length === 0} className="bg-brand hover:bg-brand-dark">
+                  {busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                  {ready.length === 0 && selected.length > 0 ? "Choose a category" : `Add ${ready.length} to purchases`}
+                </Button>
+              </div>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
