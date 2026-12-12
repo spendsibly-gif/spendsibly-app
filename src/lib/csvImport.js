@@ -305,6 +305,17 @@ export function isLikelyTransfer(rawDescription) {
     .test(String(rawDescription || ""));
 }
 
+// Money coming in that's a refund or return (not a paycheck or transfer):
+// it says refund/return, or it's from a store the user has bought from before.
+export function isLikelyRefund(rawDescription, history = {}) {
+  const text = String(rawDescription || "");
+  if (isLikelyTransfer(text)) return false;
+  if (/\b(payroll|direct dep|dir dep|deposit|salary|paycheck|interest|dividend|venmo|cash app|paypal|tax ref|irs|treas)\b/i.test(text)) return false;
+  if (/\b(refund|return|returned|reversal|merchant credit|purchase credit|credit adj)/i.test(text)) return true;
+  const key = merchantKey(text);
+  return !!key && !!history[key];
+}
+
 // Same date and amount as something already saved = possible duplicate.
 export const duplicateKey = (p) => `${p.date}|${Number(p.amount).toFixed(2)}`;
 
