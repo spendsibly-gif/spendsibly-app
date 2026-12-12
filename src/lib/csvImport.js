@@ -334,6 +334,12 @@ const FIXED_STOPWORDS = new Set([
 // Returns the matching expense's name, or null.
 export function matchFixedExpense(rawDescription, amount, fixedExpenses) {
   if (!fixedExpenses?.length) return null;
+  // Bank names the user has already linked to a fixed expense.
+  const key = merchantKey(rawDescription);
+  if (key) {
+    const learned = fixedExpenses.find((e) => (e.bank_names || []).includes(key));
+    if (learned) return learned.name;
+  }
   const text = ` ${String(rawDescription || "").toLowerCase().replace(/[^a-z0-9&]+/g, " ")} `;
 
   for (const e of fixedExpenses) {
