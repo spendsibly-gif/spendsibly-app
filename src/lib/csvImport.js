@@ -316,6 +316,24 @@ export function isLikelyRefund(rawDescription, history = {}) {
   return !!key && !!history[key];
 }
 
+// Money coming in that's just moving between your own accounts (or a credit card
+// payment showing up on the card), so it isn't income.
+export function isOwnTransferIn(rawDescription) {
+  return /\b(transfer|xfer|from savings|from checking|to savings|online banking|payment thank you|payment received|autopay|credit card|cash advance|loan)\b/i
+    .test(String(rawDescription || ""));
+}
+
+// A deposit that looks like a paycheck: a bank name the user already linked to an
+// income, or payroll words (then the income with the closest paycheck amount).
+export function matchPaycheck(rawDescription, amount, incomes = []) {
+  if (!incomes?.length) return null;
+  const key = merchantKey(rawDescription);
+  const learned = key && incomes.find((i) => (i.bank_names || []).includes(key));
+  if (learned) return learned;
+  if (!/\b(payroll|payrl|direct dep|dir dep|salary|paycheck|pay check|wages)\b/i.test(String(rawDescription || ""))) return null;
+  return [...incomes].sort((a, b) => Math.abs(a.paycheck_amount - amount) - Math.abs(b.paycheck_amount - amount))[0];
+}
+
 // Same date and amount as something already saved = possible duplicate.
 export const duplicateKey = (p) => `${p.date}|${Number(p.amount).toFixed(2)}`;
 

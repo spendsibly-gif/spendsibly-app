@@ -13,6 +13,11 @@ import { cn } from "@/lib/utils";
 import { canUseBankSync } from "@/lib/bankAccess";
 import { money } from "@/lib/categoryColors";
 import { merchantKey } from "@/lib/csvImport";
+import { bankApi } from "@/lib/bankApi";
+import IncomeReview from "@/components/budget/IncomeReview";
+import FixedConfirm from "@/components/budget/FixedConfirm";
+
+const SETUP_MONTHS = 3; // how long fixed-expense matches stay visible to confirm after connecting
 
 // "To review" card on This Month + the review dialog for bank transactions.
 export default function BankInbox() {
@@ -46,9 +51,20 @@ export default function BankInbox() {
     enabled: allowed,
   });
 
-  const pending = items.filter((t) => t.status === "pending");
-  const skipped = items.filter((t) => t.status === "skipped");
+  const { data: bankStatus } = useQuery({ queryKey: ["bankStatus"], queryFn: () => bankApi("status"), enabled: allowed, retry: false });
+
+  // Setup period: the first 3 months after the bank was connected.
+  const connectedAt = bankStatus?.created_at ? new Date(bankStatus.created_at) : null;
+  const setupEnds = connectedAt ? new Date(connectedAt.getFullYear(), connectedAt.getMonth() + SETUP_MONTHS, connectedAt.getDate()) : null;
+  const inSetup = !!setupEnds && new Date() < setupEnds;
+  const monthsLeft = inSetup ? Math.max(1, Math.ceil((setupEnds - new Date()) / (30.44 * 24 * 3600 * 1000))) : 0;
+
+  const pending = items.filter((t) => t.status === "pending" && !t.is_income);
+  const income = items.filter((t) => t.status === "pending" && t.is_income);
+  const toConfirm = inSetup ? items.filter((t) => t.status === "skipped" && t.fixed_match && !t.fixed_confirmed) : [];
+  const skipped = items.filter((t) => t.status === "skipped" && !toConfirm.includes(t));
   const visible = showSkipped ? [...pending, ...skipped] : pending;
+  const total = pending.length + income.length + toConfirm.length;
 
   const rows = useMemo(() => visible.map((t) => {
     const o = overrides[t.id] || {};
@@ -73,10 +89,15 @@ export default function BankInbox() {
     setBusy(true);
     try {
       const { error } = await supabase.from("pending_transactions")
-        .update({ status: "skipped", fixed_match: name }).in("id", ids);
+        .update({ status: "skipped", fixed_match: name, fixed_confirmed: true, expected_amount: exp ? Number(exp.amount) : null }).in("id", ids);
       if (error) throw error;
       if (exp && key && !(exp.bank_names || []).includes(key)) {
         await api.entities.FixedExpense.update(exp.id, { bank_names: [...(exp.bank_names || []), key] });
+      }
+      // Switched from a different fixed expense: that one stops matching this bank name.
+      const old = row.fixed_match && row.fixed_match !== name && fixedExpenses.find((e) => e.name === row.fixed_match);
+      if (old && key && (old.bank_names || []).includes(key)) {
+        await api.entities.FixedExpense.update(old.id, { bank_names: old.bank_names.filter((n) => n !== key) });
       }
       setOverrides((p) => { const n = { ...p }; ids.forEach((id) => delete n[id]); return n; });
       queryClient.invalidateQueries({ queryKey: ["pendingTransactions"] });
@@ -101,7 +122,48 @@ export default function BankInbox() {
     if (others.length) toast.success(`Also set ${others.length} other ${row.description} item${others.length === 1 ? "" : "s"} to ${category}`);
   };
 
-  if (!allowed || pending.length === 0) return null;
+  // Setup section: "Yes, Electric" confirms the match and remembers the bank name.
+  const confirmFixed = async (row) => {
+    const exp = fixedExpenses.find((e) => e.name === row.fixed_match);
+    const key = merchantKey(row.description);
+    setBusy(true);
+    try {
+      const { error } = await supabase.from("pending_transactions").update({ fixed_confirmed: true }).eq("id", row.id);
+      if (error) throw error;
+      if (exp && key && !(exp.bank_names || []).includes(key)) {
+        await api.entities.FixedExpense.update(exp.id, { bank_names: [...(exp.bank_names || []), key] });
+      }
+      queryClient.invalidateQueries({ queryKey: ["pendingTransactions"] });
+      queryClient.invalidateQueries({ queryKey: ["fixedExpenses"] });
+      toast.success(`Confirmed as ${row.fixed_match}`);
+    } catch {
+      toast.error("Couldn't save that. Try again.");
+    }
+    setBusy(false);
+  };
+
+  // "It's a purchase": move it into the purchases list and stop matching that bank name.
+  const notFixed = async (row) => {
+    const exp = fixedExpenses.find((e) => e.name === row.fixed_match);
+    const key = merchantKey(row.description);
+    setBusy(true);
+    try {
+      const { error } = await supabase.from("pending_transactions")
+        .update({ status: "pending", fixed_match: null, fixed_confirmed: false, expected_amount: null }).eq("id", row.id);
+      if (error) throw error;
+      if (exp && key && (exp.bank_names || []).includes(key)) {
+        await api.entities.FixedExpense.update(exp.id, { bank_names: exp.bank_names.filter((n) => n !== key) });
+      }
+      queryClient.invalidateQueries({ queryKey: ["pendingTransactions"] });
+      queryClient.invalidateQueries({ queryKey: ["fixedExpenses"] });
+      toast.success(`${row.description} moved to purchases to review`);
+    } catch {
+      toast.error("Couldn't move that. Try again.");
+    }
+    setBusy(false);
+  };
+
+  if (!allowed || total === 0) return null;
 
   const done = () => {
     setOverrides({});
@@ -153,7 +215,7 @@ export default function BankInbox() {
     setBusy(false);
     toast.success(`Added ${ok}${waiting ? `. ${waiting} saved for later` : ""}`);
     done();
-    if (pending.length - ok <= 0) setOpen(false);
+    if (total - ok <= 0) setOpen(false);
   };
 
   const dismiss = async () => {
@@ -172,8 +234,12 @@ export default function BankInbox() {
         className="w-full flex items-center gap-3 rounded-2xl border border-brand/40 bg-white p-4 text-left hover:bg-slate-100 transition-colors">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/15 text-brand"><Inbox className="h-5 w-5" aria-hidden="true" /></span>
         <span className="flex-1 min-w-0">
-          <span className="block font-bold text-slate-900">{pending.length} bank transaction{pending.length === 1 ? "" : "s"} to review</span>
-          <span className="block text-xs text-slate-500">Approve them as purchases in one tap</span>
+          <span className="block font-bold text-slate-900">{total} bank item{total === 1 ? "" : "s"} to review</span>
+          <span className="block text-xs text-slate-500">
+            {[pending.length && `${pending.length} purchase${pending.length === 1 ? "" : "s"}`,
+              income.length && `${income.length} deposit${income.length === 1 ? "" : "s"}`,
+              toConfirm.length && `${toConfirm.length} fixed expense${toConfirm.length === 1 ? "" : "s"} to confirm`].filter(Boolean).join(" · ")}
+          </span>
         </span>
         <ChevronRight className="h-5 w-5 text-slate-500" aria-hidden="true" />
       </button>
@@ -182,10 +248,16 @@ export default function BankInbox() {
         <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden">
           <DialogHeader className="p-6 pb-3">
             <DialogTitle className="text-xl font-bold">To review</DialogTitle>
-            <DialogDescription>New spending and refunds from your bank. Fixed expenses and transfers are set aside for you. You don't have to finish in one go.</DialogDescription>
+            <DialogDescription>New spending, refunds and income from your bank. You don't have to finish in one go.</DialogDescription>
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto px-6">
+            <FixedConfirm items={toConfirm} fixedExpenses={fixedExpenses} monthsLeft={monthsLeft} busy={busy}
+              onConfirm={confirmFixed} onChange={markFixed} onPurchase={notFixed} />
+            <IncomeReview items={income} busy={busy} setBusy={setBusy} />
+            {pending.length > 0 && (toConfirm.length > 0 || income.length > 0) && (
+              <h3 className="mt-4 text-xs font-bold uppercase tracking-wider text-slate-500">Purchases to add</h3>
+            )}
             {rows.map((r) => (
               <div key={r.id} className={cn("flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 py-3 border-b border-slate-200 last:border-0", !r.selected && "opacity-50")}>
                 <div className="flex items-center gap-3 flex-1 min-w-0">

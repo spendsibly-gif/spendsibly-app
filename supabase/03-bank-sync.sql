@@ -56,3 +56,11 @@ alter table public.pending_transactions add column if not exists is_refund boole
 -- Bank names learned for each fixed expense (from "Fixed expense" in the review inbox),
 -- so future charges from that merchant are set aside automatically.
 alter table public.fixed_expenses add column if not exists bank_names text[] not null default '{}';
+
+-- Income check + fixed-expense confirmations in the review inbox.
+alter table public.pending_transactions add column if not exists is_income boolean not null default false;
+alter table public.pending_transactions add column if not exists income_id uuid references public.income_settings (id) on delete set null;
+alter table public.pending_transactions add column if not exists expected_amount numeric;
+alter table public.pending_transactions add column if not exists fixed_confirmed boolean not null default false;
+alter table public.income_settings add column if not exists bank_names text[] not null default '{}';
+grant select on public.income_settings to service_role;

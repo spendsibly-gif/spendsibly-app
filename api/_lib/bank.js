@@ -1,7 +1,7 @@
 // Server-only helpers for bank sync (runs on Vercel, never in the browser).
 import { createClient } from "@supabase/supabase-js";
 import {
-  cleanDescription, buildHistory, suggestCategory, matchFixedExpense, isLikelyTransfer, isLikelyRefund,
+  cleanDescription, buildHistory, suggestCategory, matchFixedExpense, isLikelyTransfer, isLikelyRefund, matchPaycheck, isOwnTransferIn,
 } from "../../src/lib/csvImport.js";
 import { BANK_SYNC_EMAILS } from "../../src/lib/bankAccess.js";
 
@@ -99,11 +99,13 @@ export async function syncUser(db, userId, { force = false } = {}) {
     throw e;
   }
 
-  const [cats, fixed, past] = await Promise.all([
+  const [cats, fixed, past, inc] = await Promise.all([
     db.from("spending_categories").select("name").eq("user_id", userId),
     db.from("fixed_expenses").select("name, amount, bank_names").eq("user_id", userId),
     db.from("purchases").select("description, category").eq("user_id", userId).order("date", { ascending: false }).limit(500),
+    db.from("income_settings").select("id, label, paycheck_amount, bank_names").eq("user_id", userId),
   ]);
+  const incomes = inc.data || [];
   const categoryNames = (cats.data || []).map((c) => c.name);
   const history = buildHistory(past.data || []);
 
@@ -125,21 +127,35 @@ export async function syncUser(db, userId, { force = false } = {}) {
         description: cleanDescription(raw) || "Bank transaction",
         amount: spent,
         suggested_category: suggestCategory(raw, categoryNames, history) || null,
+        // Every row carries every field, so saving them together never blanks a column.
+        is_refund: false, is_income: false, income_id: null, expected_amount: null,
+        fixed_match: null, likely_transfer: false,
       };
 
-      // Money coming in: only refunds/returns go to review; paychecks and transfers are ignored.
+      // Money coming in: refunds go to review as refunds; transfers between your own
+      // accounts are ignored; everything else (paychecks, other deposits) is income to confirm.
       if (amount > 0) {
         if (isLikelyRefund(raw, history)) {
           rows.push({ ...base, is_refund: true, fixed_match: null, likely_transfer: false, status: "pending" });
+        } else if (!isOwnTransferIn(raw)) {
+          const pay = matchPaycheck(raw, spent, incomes);
+          rows.push({
+            ...base, suggested_category: null, is_refund: false, is_income: true,
+            income_id: pay?.id || null, expected_amount: pay ? Number(pay.paycheck_amount) : null,
+            fixed_match: null, likely_transfer: false, status: "pending",
+          });
         }
         continue;
       }
 
       const fixedMatch = matchFixedExpense(raw, spent, fixed.data || []);
       const transfer = isLikelyTransfer(raw);
+      const exp = fixedMatch && (fixed.data || []).find((e) => e.name === fixedMatch);
       rows.push({
         ...base,
         is_refund: false,
+        is_income: false,
+        expected_amount: exp ? Number(exp.amount) : null,
         fixed_match: fixedMatch,
         likely_transfer: transfer,
         status: fixedMatch || transfer ? "skipped" : "pending",

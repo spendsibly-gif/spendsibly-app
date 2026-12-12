@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { useFixedExpenseAdjustment } from "@/hooks/useFixedExpenseAdjustment";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format, startOfMonth, endOfMonth } from "date-fns";
 import { Plus, FileUp } from "lucide-react";
@@ -38,7 +39,9 @@ export default function Dashboard() {
   const totalFixedExpenses = fixedExpenses?.reduce((sum, e) => sum + (e.amount || 0), 0) || 0;
   const totalMonthlySavings = savingsGoals?.reduce((sum, g) => !g.paused ? sum + (g.monthly_contribution || 0) : sum, 0) || 0;
   const carryoverAmount = carryovers?.filter((c) => c.month === currentMonthKey).reduce((sum, c) => sum + (c.amount || 0), 0) || 0;
-  const monthlyBudget = monthlyIncome - totalFixedExpenses - totalMonthlySavings + carryoverAmount;
+  // Fixed expenses charged more or less than usual this month move the budget by the difference.
+  const { adjustment: fixedAdjustment } = useFixedExpenseAdjustment(currentMonthKey, fixedExpenses);
+  const monthlyBudget = monthlyIncome - totalFixedExpenses - totalMonthlySavings + carryoverAmount + fixedAdjustment;
 
   const now = new Date();
   const currentMonthStart = format(startOfMonth(now), 'yyyy-MM-dd');
