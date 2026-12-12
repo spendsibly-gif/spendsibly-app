@@ -1,7 +1,7 @@
 // Server-only helpers for bank sync (runs on Vercel, never in the browser).
 import { createClient } from "@supabase/supabase-js";
 import {
-  cleanDescription, buildHistory, suggestCategory, matchFixedExpense, isLikelyTransfer,
+  cleanDescription, buildHistory, suggestCategory, matchFixedExpense, isLikelyTransfer, isLikelyRefund,
 } from "../../src/lib/csvImport.js";
 import { BANK_SYNC_EMAILS } from "../../src/lib/bankAccess.js";
 
@@ -111,15 +111,13 @@ export async function syncUser(db, userId, { force = false } = {}) {
   for (const acct of result.accounts) {
     for (const t of acct.transactions || []) {
       const amount = Number(t.amount);
-      if (!Number.isFinite(amount) || amount >= 0) continue; // only money going out
+      if (!Number.isFinite(amount) || amount === 0) continue;
       if (t.pending) continue;
       const when = t.transacted_at || t.posted;
       if (!when) continue;
       const raw = t.description || t.payee || "";
       const spent = Math.round(Math.abs(amount) * 100) / 100;
-      const fixedMatch = matchFixedExpense(raw, spent, fixed.data || []);
-      const transfer = isLikelyTransfer(raw);
-      rows.push({
+      const base = {
         user_id: userId,
         txn_key: `${acct.id}:${t.id}`,
         account_name: [acct.org?.name, acct.name].filter(Boolean).join(" · ").slice(0, 120),
@@ -127,6 +125,21 @@ export async function syncUser(db, userId, { force = false } = {}) {
         description: cleanDescription(raw) || "Bank transaction",
         amount: spent,
         suggested_category: suggestCategory(raw, categoryNames, history) || null,
+      };
+
+      // Money coming in: only refunds/returns go to review; paychecks and transfers are ignored.
+      if (amount > 0) {
+        if (isLikelyRefund(raw, history)) {
+          rows.push({ ...base, is_refund: true, fixed_match: null, likely_transfer: false, status: "pending" });
+        }
+        continue;
+      }
+
+      const fixedMatch = matchFixedExpense(raw, spent, fixed.data || []);
+      const transfer = isLikelyTransfer(raw);
+      rows.push({
+        ...base,
+        is_refund: false,
         fixed_match: fixedMatch,
         likely_transfer: transfer,
         status: fixedMatch || transfer ? "skipped" : "pending",

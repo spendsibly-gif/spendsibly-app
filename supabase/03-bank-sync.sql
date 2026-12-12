@@ -43,3 +43,12 @@ create policy "Users update their own pending transactions" on public.pending_tr
 create policy "Users delete their own pending transactions" on public.pending_transactions
   for delete to authenticated using (user_id = auth.uid());
 grant select, update, delete on public.pending_transactions to authenticated;
+
+-- The server (service role) needs access too: this project doesn't
+-- grant table access automatically.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.bank_connections, public.pending_transactions to service_role;
+grant select on public.spending_categories, public.fixed_expenses, public.purchases to service_role;
+
+-- Refunds and returns (money coming back) waiting for review.
+alter table public.pending_transactions add column if not exists is_refund boolean not null default false;

@@ -22,7 +22,8 @@ export default function SpendingProgress({ spent, budget, purchases = [], daysLe
     acc[key] = (acc[key] || 0) + (p.amount || 0);
     return acc;
   }, {});
-  const slices = Object.entries(totals).sort(([, a], [, b]) => b - a);
+  // Refunds are negative, so a fully refunded category nets to zero and drops off the ring.
+  const slices = Object.entries(totals).filter(([, a]) => a > 0.005).sort(([, a], [, b]) => b - a);
 
   const hasBudget = budget > 0;
   const scale = hasBudget ? Math.max(budget, spent) : Math.max(spent, 1);
