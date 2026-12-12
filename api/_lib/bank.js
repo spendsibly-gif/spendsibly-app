@@ -101,7 +101,7 @@ export async function syncUser(db, userId, { force = false } = {}) {
 
   const [cats, fixed, past] = await Promise.all([
     db.from("spending_categories").select("name").eq("user_id", userId),
-    db.from("fixed_expenses").select("name, amount").eq("user_id", userId),
+    db.from("fixed_expenses").select("name, amount, bank_names").eq("user_id", userId),
     db.from("purchases").select("description, category").eq("user_id", userId).order("date", { ascending: false }).limit(500),
   ]);
   const categoryNames = (cats.data || []).map((c) => c.name);
