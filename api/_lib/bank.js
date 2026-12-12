@@ -87,9 +87,9 @@ export async function syncUser(db, userId, { force = false } = {}) {
     return { connected: true, skipped: "Synced less than an hour ago", added: 0 };
   }
 
-  const start = conn.last_synced_at
-    ? new Date(new Date(conn.last_synced_at).getTime() - 5 * 24 * 3600 * 1000) // overlap catches late-posting items
-    : new Date(Date.now() - 30 * 24 * 3600 * 1000);                           // first sync: last 30 days
+  // Always look back 30 days. Items already seen (pending, approved or dismissed) are
+  // skipped by their bank ID, so this only picks up late-posting charges and refunds.
+  const start = new Date(Date.now() - 30 * 24 * 3600 * 1000);
 
   let result;
   try {

@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { canUseBankSync } from "@/lib/bankAccess";
 import { money } from "@/lib/categoryColors";
+import { merchantKey } from "@/lib/csvImport";
 
 // "To review" card on This Month + the review dialog for bank transactions.
 export default function BankInbox() {
@@ -54,6 +55,20 @@ export default function BankInbox() {
   const ready = selected.filter((r) => r.category); // selected and categorised: can be added now
   const waiting = selected.length - ready.length;   // still need a category: they stay for later
   const setRow = (id, patch) => setOverrides((p) => ({ ...p, [id]: { ...p[id], ...patch } }));
+
+  // Picking a category also fills it in for other items from the same merchant
+  // (e.g. every Dollar Tree charge), unless you've already picked one for them yourself.
+  const pickCategory = (row, category) => {
+    const key = merchantKey(row.description);
+    const others = key ? rows.filter((o) => o.id !== row.id && o.status === "pending"
+      && merchantKey(o.description) === key && !overrides[o.id]?.manual && o.category !== category) : [];
+    setOverrides((p) => {
+      const next = { ...p, [row.id]: { ...p[row.id], category, selected: true, manual: true } };
+      for (const o of others) next[o.id] = { ...p[o.id], category };
+      return next;
+    });
+    if (others.length) toast.success(`Also set ${others.length} other ${row.description} item${others.length === 1 ? "" : "s"} to ${category}`);
+  };
 
   if (!allowed || pending.length === 0) return null;
 
@@ -157,7 +172,7 @@ export default function BankInbox() {
                   <span className={cn("text-sm font-bold tabular-nums sm:hidden", r.is_refund ? "text-brand" : "text-slate-900")}>{r.is_refund ? "+" : ""}{money(Number(r.amount))}</span>
                 </div>
                 <div className="flex items-center gap-3 pl-7 sm:pl-0">
-                  <Select value={r.category || ""} onValueChange={(v) => setRow(r.id, { category: v, selected: true })}>
+                  <Select value={r.category || ""} onValueChange={(v) => pickCategory(r, v)}>
                     <SelectTrigger className="h-9 w-full sm:w-44"><SelectValue placeholder="Category" /></SelectTrigger>
                     <SelectContent>{categoryNames.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                   </Select>
