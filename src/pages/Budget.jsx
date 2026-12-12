@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { useFixedExpenseAdjustment } from "@/hooks/useFixedExpenseAdjustment";
 import { api } from "@/api/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -83,7 +84,9 @@ export default function Budget() {
   const totalFixedExpenses = fixedExpenses?.reduce((sum, e) => sum + (e.amount || 0), 0) || 0;
   const totalMonthlySavings = savingsGoals?.reduce((sum, g) => !g.paused ? sum + (g.monthly_contribution || 0) : sum, 0) || 0;
   const carryoverAmount = carryovers?.filter((c) => c.month === currentMonth).reduce((sum, c) => sum + (c.amount || 0), 0) || 0;
-  const monthlyBudget = monthlyIncome - totalFixedExpenses - totalMonthlySavings + carryoverAmount;
+  // Fixed expenses charged more or less than usual this month move the budget by the difference.
+  const { adjustment: fixedAdjustment, details: fixedDetails } = useFixedExpenseAdjustment(currentMonth, fixedExpenses);
+  const monthlyBudget = monthlyIncome - totalFixedExpenses - totalMonthlySavings + carryoverAmount + fixedAdjustment;
 
   const monthStart = format(startOfMonth(now), 'yyyy-MM-dd');
   const monthEnd = format(endOfMonth(now), 'yyyy-MM-dd');
@@ -96,7 +99,11 @@ export default function Budget() {
     { label: "Monthly Income", amount: monthlyIncome, color: "text-emerald-600", sign: "+" },
     { label: "Fixed Expenses", amount: totalFixedExpenses, color: "text-rose-600", sign: "-" },
     { label: "Savings Contributions", amount: totalMonthlySavings, color: "text-blue-600", sign: "-" },
-    ...(carryoverAmount > 0 ? [{ label: "Carried Over from Last Month", amount: carryoverAmount, color: "text-teal-600", sign: "+" }] : []),
+    ...(Math.abs(carryoverAmount) >= 0.01 ? [{ label: "Carryover & income adjustments", amount: Math.abs(carryoverAmount), color: carryoverAmount > 0 ? "text-teal-600" : "text-amber-600", sign: carryoverAmount > 0 ? "+" : "-" }] : []),
+    ...fixedDetails.map((d) => ({
+      label: `${d.name} charged ${d.diff > 0 ? "less" : "more"} than usual`,
+      amount: Math.abs(d.diff), color: d.diff > 0 ? "text-teal-600" : "text-amber-600", sign: d.diff > 0 ? "+" : "-",
+    })),
   ];
 
   return (
